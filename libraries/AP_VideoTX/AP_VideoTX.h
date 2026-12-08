@@ -113,7 +113,16 @@ public:
     void update_all_power_dbm(uint8_t nlevels, const uint8_t levels[]);
     void set_configured_power_mw(uint16_t power);
     uint16_t get_configured_power_mw() const { return _power_mw; }
-    uint16_t get_power_mw() const { return _power_levels[_current_power].mw; }
+    uint16_t get_power_mw() const
+    {
+        if (_external_vtx) {
+            return _external_power_mw;
+        }
+        if (_current_power >= VTX_MAX_POWER_LEVELS) {
+            return 0;
+        }
+        return _power_levels[_current_power].mw;
+    } 
 
     // get the power in dbm, rounding appropriately
     uint8_t get_configured_power_dbm() const {
@@ -178,7 +187,19 @@ public:
 
     static AP_VideoTX *singleton;
 
+    void set_external_vtx_status(uint8_t band, uint8_t channel, uint16_t freq_mhz, uint16_t power_mw) {
+        _current_band = band;
+        _current_channel = channel;
+        _current_frequency = freq_mhz;
+        _external_power_mw = power_mw;
+        _external_vtx = true;
+    }
+
 private:
+
+    uint16_t _external_power_mw;
+    bool _external_vtx;
+    
     uint8_t find_current_power() const;
     // channel frequency
     AP_Int16 _frequency_mhz;

@@ -31,6 +31,7 @@
 #include <AP_Vehicle/AP_Vehicle_Type.h>
 #include <AP_RCTelemetry/AP_GHST_Telem.h>
 #include <AP_SerialManager/AP_SerialManager.h>
+#include <AP_VideoTX/AP_VideoTX.h>
 
 /*
  * GHST protocol
@@ -55,6 +56,9 @@
  */
 
 extern const AP_HAL::HAL& hal;
+
+uint8_t AP_RCProtocol_GHST::_rx_num = 0;
+int16_t AP_RCProtocol_GHST::_rssi_dbm = 0;
 
 //#define GHST_DEBUG
 //#define GHST_DEBUG_CHARS
@@ -345,9 +349,33 @@ bool AP_RCProtocol_GHST::decode_ghost_packet()
         }
         case GHST_UL_RC_CHANS_RSSI:
         case GHST_UL_RC_CHANS_12_RSSI:
+            if (_frame.length >= 12) {
+                    _rx_num = _frame.payload[9] & 0x01;
+                    const uint8_t raw_rssi = _frame.payload[7];
+                    _rssi_dbm = (raw_rssi > 0 && raw_rssi < 255) ? -int16_t(raw_rssi) : 0;
+                }
             process_link_stats_frame((uint8_t*)&_frame.payload);
             break;
 
+        #if AP_VIDEOTX_ENABLED
+        case GHST_UL_VTX_SETUP: {
+            ghstRxUL_vTxDat vtx_data;
+            memcpy(&vtx_data, _frame.payload, sizeof(vtx_data));
+
+            const uint8_t ghst_band = (vtx_data.vTxBandChan >> 4) & 0x0F;
+            const uint8_t ghst_chan = vtx_data.vTxBandChan & 0x0F;
+
+            static const uint8_t ghst_to_ap_band[] = { 255, 3, 4, 2, 1, 0, 5 };
+            const uint8_t ap_band = (ghst_band < ARRAY_SIZE(ghst_to_ap_band)) ? ghst_to_ap_band[ghst_band] : 255;
+
+            AP_VideoTX *vtx = AP_VideoTX::get_singleton();
+            if (vtx && ghst_chan > 0) {
+                vtx->set_external_vtx_status(ap_band, ghst_chan - 1, vtx_data.vTxFreq, vtx_data.vTxPower);
+            }
+            break;
+        }
+        #endif 
+             
         default:
             break;
     }

@@ -85,6 +85,17 @@ public:
         GHST_ADDRESS_GHST_RECEIVER = 0x89,
     };
 
+    struct PACKED ghstRxUL_vTxDat {
+        uint8_t  vTxFlags;
+        uint16_t vTxFreq;
+        uint16_t vTxPower;
+        uint8_t  vTxBandChan;
+    };
+
+    static uint8_t get_rx_num() { return _rx_num; }
+
+    static int16_t get_rssi_dbm() { return _rssi_dbm; }
+
     struct Frame {
         uint8_t device_address;
         uint8_t length;
@@ -185,6 +196,9 @@ private:
     bool telem_available;
     bool _use_lq_for_rssi;
     int16_t derive_scaled_lq_value(uint8_t uplink_lq);
+
+    static uint8_t _rx_num;
+    static int16_t _rssi_dbm;
 
     volatile struct LinkStatus _link_status;
 

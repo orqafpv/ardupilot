@@ -25,6 +25,7 @@
 
 #include "AP_OSD.h"
 #include "AP_OSD_Backend.h"
+#include <AP_RCProtocol/AP_RCProtocol_GHST.h>
 
 #include <AP_HAL/AP_HAL.h>
 #include <AP_HAL/Util.h>
@@ -1530,6 +1531,15 @@ void AP_OSD_Screen::draw_restvolt(uint8_t x, uint8_t y)
 #if AP_RSSI_ENABLED
 void AP_OSD_Screen::draw_rssi(uint8_t x, uint8_t y)
 {
+    const int16_t rssi_dbm = AP_RCProtocol_GHST::get_rssi_dbm();
+    const char c2_band = (AP_RCProtocol_GHST::get_rx_num() == 0) ? '1' : '2';
+
+    if (rssi_dbm != 0) {
+        const bool blink = (rssi_dbm < -105);
+        backend->write(x, y, blink, "%c%d %c", SYM_RSSI, rssi_dbm, c2_band);
+        return;
+    }
+
     AP_RSSI *ap_rssi = AP_RSSI::get_singleton();
     if (ap_rssi) {
         const uint8_t rssiv = ap_rssi->read_receiver_rssi() * 100;
@@ -2493,12 +2503,31 @@ void AP_OSD_Screen::draw_vtx_power(uint8_t x, uint8_t y)
     if (!vtx) {
         return;
     }
+
+    const uint8_t band = vtx->get_band();
+    
+    const uint8_t chan = vtx->get_channel() + 1;
+    const char *band_str = (band < uint8_t(AP_VideoTX::VideoBand::MAX_BANDS))
+                               ? AP_VideoTX::band_names[band]
+                               : "?";
+
     uint16_t powr = 0;
     // If currently in pit mode, just render 0mW to the screen
     if(!vtx->has_option(AP_VideoTX::VideoOptions::VTX_PITMODE)){
         powr = vtx->get_power_mw();
     }
-    backend->write(x, y, !vtx->is_configuration_finished(), "%4hu%c", powr, SYMBOL(SYM_MW));
+    
+    if (powr > 999) {
+        const uint16_t power_int = powr / 1000;
+        const uint16_t power_frac = (powr % 1000) / 100;
+        if (power_frac != 0) {
+            backend->write(x, y, false, "%s:%u:%u.%uW", band_str, chan, power_int, power_frac);
+        } else {
+            backend->write(x, y, false, "%s:%u:%uW", band_str, chan, power_int);
+        }
+    } else {
+        backend->write(x, y, false, "%s:%u:%u", band_str, chan, powr);
+    }
 }
 #endif  // AP_VIDEOTX_ENABLED
 
