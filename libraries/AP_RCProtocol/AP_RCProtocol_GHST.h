@@ -77,6 +77,19 @@ public:
         GHST_UL_RC_CHANS_HS4_12_13TO16 = 0x32, // Control packet with 4 primary channels + CH13-16
         GHST_UL_RC_CHANS_12_RSSI = 0x33, // Control packet with RSSI and LQ data
         // 0x30 -> 0x3f - raw 12 bit packets
+
+        GHST_UL_SET_WP_0 = 0x50,	// Set waypoint 0 (usually home position)
+        GHST_UL_SET_WP_1 = 0x51,	// Set waypoint 1
+        GHST_UL_SET_WP_2 = 0x52,	// Set waypoint 2
+        GHST_UL_SET_WP_3 = 0x53,	// Set waypoint 3
+        GHST_UL_SET_WP_4 = 0x54,	// Set waypoint 4
+        GHST_UL_SET_WP_5 = 0x55,	// Set waypoint 5
+        GHST_UL_SET_WP_6 = 0x56,	// Set waypoint 6
+        GHST_UL_SET_WP_7 = 0x57,	// Set waypoint 7
+    };
+
+    enum MSPType {
+        GHST_MSP_WAYPOINT = 0x01,
     };
 
     enum DeviceAddress {
@@ -143,6 +156,12 @@ public:
         uint8_t rf_mode;
     };
 
+    struct PACKED WaypointFrame {
+        int32_t latitude; // ( degree * 1e7 )
+        int32_t longitude; // (degree * 1e7 )
+        int16_t altitude; // in meters
+    };
+
     bool is_telemetry_supported() const;
 
     // this will be used by AP_GHST_Telem to access link status data
@@ -171,6 +190,8 @@ private:
     bool decode_ghost_packet();
     bool process_telemetry(bool check_constraint = true);
     void process_link_stats_frame(const void* data);
+    // process a waypoint nav frame
+    void process_waypoint(void* data);
     bool write_frame(Frame* frame);
     AP_HAL::UARTDriver* get_current_UART() { return get_available_UART(); }
 

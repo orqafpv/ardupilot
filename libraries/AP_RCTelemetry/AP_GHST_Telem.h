@@ -79,6 +79,10 @@ public:
         uint8_t flags; // MISC_FLAGS_MAGHEAD 0x01, MISC_FLAGS_BAROALT 0x02, MISC_FLAGS_VARIO 0x04
     };
 
+    struct PACKED MSPResponse {
+        uint8_t payload[6];
+    };
+
     union PACKED TelemetryPayload {
         GPSFrame gps;
         GPSSecondaryFrame gps2;
@@ -92,8 +96,6 @@ public:
 
     // Process a frame from the CRSF protocol decoder
     static bool process_frame(AP_RCProtocol_GHST::FrameType frame_type, void* data);
-    // process any changed settings and schedule for transmission
-    void update();
     // get next telemetry data for external consumers of SPort data
     static bool get_telem_data(AP_RCProtocol_GHST::Frame* frame, bool is_tx_active);
 
@@ -101,7 +103,6 @@ private:
 
     enum SensorType {
         ATTITUDE,
-        VTX_PARAMETERS,
         BATTERY,
         GPS,
         GPS2,

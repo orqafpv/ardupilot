@@ -31,6 +31,7 @@
 #include <AP_Vehicle/AP_Vehicle_Type.h>
 #include <AP_RCTelemetry/AP_GHST_Telem.h>
 #include <AP_SerialManager/AP_SerialManager.h>
+#include <AP_Vehicle/AP_Vehicle.h>
 
 /*
  * GHST protocol
@@ -348,6 +349,17 @@ bool AP_RCProtocol_GHST::decode_ghost_packet()
             process_link_stats_frame((uint8_t*)&_frame.payload);
             break;
 
+        case GHST_UL_SET_WP_0:
+        case GHST_UL_SET_WP_1:
+        case GHST_UL_SET_WP_2:
+        case GHST_UL_SET_WP_3:
+        case GHST_UL_SET_WP_4:
+        case GHST_UL_SET_WP_5:
+        case GHST_UL_SET_WP_6:
+        case GHST_UL_SET_WP_7:
+            process_waypoint((uint8_t *)_frame.payload);
+            break;
+            
         default:
             break;
     }
@@ -389,6 +401,23 @@ bool AP_RCProtocol_GHST::process_telemetry(bool check_constraint)
     telem_available = false;
 
     return true;
+}
+
+// process waypoint data
+void AP_RCProtocol_GHST::process_waypoint(void* data)
+{
+    debug("MSP");
+    uint8_t* frame = (uint8_t*)data;
+
+    WaypointFrame* waypoint = (WaypointFrame*)&frame[0];
+    
+    Location loc;
+
+    loc.lat = le32toh(waypoint->latitude);
+    loc.lng = le32toh(waypoint->longitude);
+    //loc.alt = le16toh(waypoint->altitude);
+    
+    AP::vehicle()->set_target_location(loc);
 }
 
 // process link statistics to get RSSI
@@ -444,10 +473,15 @@ void AP_RCProtocol_GHST::process_handshake(uint32_t baudrate)
         || baudrate != CRSF_BAUDRATE
         || baudrate == GHST_BAUDRATE
         || uart->get_baud_rate() == GHST_BAUDRATE
-        || !protocol_enabled(AP_RCProtocol::GHST)
-        || protocol_enabled(AP_RCProtocol::CRSF)) {
+        || !protocol_enabled(AP_RCProtocol::GHST)) {
         return;
     }
+#if AP_RCPROTOCOL_CRSF_ENABLED
+    if (protocol_enabled(AP_RCProtocol::CRSF)) {
+        // don't fight CRSF
+        return;
+    }
+#endif
 
     uart->begin(GHST_BAUDRATE);
 }
